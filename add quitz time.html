@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QUIZ TIME</title>
+
+<style>
+/* ================= COLORS ================= */
+:root {
+    --bg: #eef2ff;
+    --card: #ffffff40;
+    --text: #1a1a1a;
+    --primary: linear-gradient(45deg,#6a5af9,#7b7bfa,#9a6af9);
+    --accent: #28c76f;
+    --wrong: #ff4d4d;
+    --blur: blur(14px);
+}
+
+body.dark {
+    --bg: #0d0d16;
+    --card: #1d1d25a8;
+    --text: #eeeeee;
+    --primary: linear-gradient(45deg,#7863ff,#9a8aff,#d2c7ff);
+    --accent: #51cf66;
+    --wrong: #ff6b6b;
+    --blur: blur(18px);
+}
+
+/* ================= GLOBAL ================= */
+body {
+    margin: 0;
+    background: var(--bg);
+    font-family: "Poppins", sans-serif;
+    color: var(--text);
+    transition: 0.4s;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    width: 140%;
+    height: 140%;
+    top: -20%;
+    left: -20%;
+    background: radial-gradient(circle at 20% 20%, #d0c2ff40, transparent 70%),
+                radial-gradient(circle at 80% 30%, #aee7ff40, transparent 70%),
+                radial-gradient(circle at 50% 80%, #ffcaca40, transparent 70%);
+    z-index: -1;
+}
+
+/* ================= CARD ================= */
+.container, .register-container {
+    max-width: 550px;
+    margin: 50px auto;
+    padding: 25px;
+    background: var(--card);
+    backdrop-filter: var(--blur);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px #00000050;
+    animation: fadeIn 0.7s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Registration Inputs */
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 12px 0;
+    border-radius: 12px;
+    border: 2px solid #ddd;
+    font-size: 16px;
+    outline: none;
+}
+
+input:focus, select:focus {
+    border-color: #7a6bff;
+}
+
+/* Progress bar */
+#progress {
+    height: 12px;
+    width: 0%;
+    background: var(--primary);
+    border-radius: 10px;
+    margin-bottom: 20px;
+    transition: 0.5s;
+}
+
+/* Options */
+.option {
+    padding: 14px;
+    margin: 10px 0;
+    background: #ffffff60;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 17px;
+    border: 2px solid transparent;
+    transition: 0.3s;
+    backdrop-filter: blur(4px);
+}
+.option:hover { transform: scale(1.03); border-color: #7b6bff; }
+.correct { background: var(--accent) !important; color: white; }
+.wrong { background: var(--wrong) !important; color: white; }
+
+/* Buttons */
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 18px;
+    border: none;
+    border-radius: 14px;
+    font-size: 17px;
+    cursor: pointer;
+    background: var(--primary);
+    color: white;
+    transition: 0.3s;
+}
+button:hover { transform: scale(1.03); opacity: 0.9; }
+
+/* Dark mode */
+#darkToggle {
+    position: fixed;
+    right: 20px;
+    top: 20px;
+    padding: 10px 16px;
+    background: var(--primary);
+    color: white;
+    border-radius: 12px;
+}
+
+/* Hide quiz initially */
+.container { display: none; }
+
+</style>
+</head>
+<body>
+
+<button id="darkToggle">🌙</button>
+
+<!-- ================= REGISTRATION FORM ================= -->
+<div class="register-container" id="registerBox">
+    <h1 style="text-align:center;">📝 Registration</h1>
+
+    <input type="text" id="name" placeholder="Enter your Name" required>
+    <input type="text" id="department" placeholder="Enter Department" required>
+    <input type="text" id="section" placeholder="Enter Section" required>
+
+    <button id="startQuizBtn" style="background:#4caf50;">Start Quiz</button>
+</div>
+
+<!-- ================= QUIZ ================= -->
+<div class="container" id="quizBox">
+    <h1 style="text-align:center;">✨ QUIZ TIME ✨</h1>
+
+    <div id="progress"></div>
+
+    <h2 id="question">Loading...</h2>
+    <div id="options"></div>
+
+    <h3 id="timer">Time: 15s</h3>
+
+    <button id="nextBtn">Next ➡</button>
+
+    <button id="submitBtn" style="display:none; background:#4caf50;">Submit Quiz</button>
+    <button id="restartBtn" style="display:none; background:#28c76f;">Restart Quiz</button>
+</div>
+
+<!-- Sounds -->
+<audio id="correctSound">
+    <source src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg">
+</audio>
+<audio id="wrongSound">
+    <source src="https://actions.google.com/sounds/v1/cartoon/slide_whistle_to_drum_hit.ogg">
+</audio>
+
+<script>
+/* Registration Handling */
+document.getElementById("startQuizBtn").onclick = () => {
+    let name = document.getElementById("name").value.trim();
+    let department = document.getElementById("department").value.trim();
+    let section = document.getElementById("section").value.trim();
+
+    if (!name || !department || !section) {
+        alert("Please fill out all fields!");
+        return;
+    }
+
+    document.getElementById("registerBox").style.display = "none";
+    document.getElementById("quizBox").style.display = "block";
+
+    loadQuestion();
+};
+
+/* ============= QUESTIONS ============= */
+const quizData = [
+    { question: "1. What does HTML stand for?", options: ["Hyperlinks Text Markup Language", "Hyper Text Markup Language", "Home Tool Markup Language", "Hyper Tool Multi Language"], answer: 1 },
+    { question: "2. Which CSS property controls text size?", options: ["font-size", "text-style", "size", "font-weight"], answer: 0 },
+    { question: "3. Which tag is used to include external CSS?", options: ["<css>", "<script>", "<link>", "<style>"], answer: 2 },
+    { question: "4. Inside which HTML element do we put JavaScript?", options: ["<script>", "<javascript>", "<js>", "<code>"], answer: 0 },
+    { question: "5. Which symbol is used for single-line comments in JS?", options: ["<!-- -->", "/* */", "//", "#"], answer: 2 },
+    { question: "6. Which CSS property makes text bold?", options: ["font-weight", "bold", "text-thick", "font-bold"], answer: 0 },
+    { question: "7. Which HTML tag displays the largest heading?", options: ["<h6>", "<title>", "<h1>", "<header>"], answer: 2 },
+    { question: "8. Which attribute is used for inline CSS?", options: ["css", "style", "font", "design"], answer: 1 },
+    { question: "9. Which HTML element is used for a paragraph?", options: ["<p>", "<para>", "<text>", "<pg>"], answer: 0 },
+    { question: "10. How do you write an array in JavaScript?", options: ["{1,2,3}", "(1,2,3)", "[1,2,3]", "<1,2,3>"], answer: 2 }
+];
+
+let index = 0;
+let score = 0;
+let timer = 15;
+let countdown;
+
+const qText = document.getElementById("question");
+const optionsBox = document.getElementById("options");
+const progressBar = document.getElementById("progress");
+const timerBox = document.getElementById("timer");
+
+const nextBtn = document.getElementById("nextBtn");
+const submitBtn = document.getElementById("submitBtn");
+const restartBtn = document.getElementById("restartBtn");
+
+/* Timer */
+function startTimer() {
+    clearInterval(countdown);
+    timer = 15;
+    timerBox.innerHTML = `Time: ${timer}s`;
+
+    countdown = setInterval(() => {
+        timer--;
+        timerBox.innerHTML = `Time: ${timer}s`;
+
+        if (timer <= 0) {
+            clearInterval(countdown);
+            lockOptions();
+        }
+    }, 1000);
+}
+
+/* Load Question */
+function loadQuestion() {
+    let q = quizData[index];
+
+    qText.innerHTML = q.question;
+    progressBar.style.width = ((index + 1) / quizData.length) * 100 + "%";
+
+    optionsBox.innerHTML = "";
+    q.options.forEach((opt, i) => {
+        let div = document.createElement("div");
+        div.className = "option";
+        div.innerText = opt;
+        div.onclick = () => selectOption(div, i);
+        optionsBox.appendChild(div);
+    });
+
+    if (index === quizData.length - 1) {
+        nextBtn.style.display = "none";
+        submitBtn.style.display = "block";
+    } else {
+        nextBtn.style.display = "block";
+        submitBtn.style.display = "none";
+    }
+
+    startTimer();
+}
+
+/* Select Option */
+function selectOption(div, chosen) {
+    lockOptions();
+
+    if (chosen === quizData[index].answer) {
+        div.classList.add("correct");
+        score++;
+        correctSound.play();
+    } else {
+        div.classList.add("wrong");
+        wrongSound.play();
+        optionsBox.children[quizData[index].answer].classList.add("correct");
+    }
+}
+
+function lockOptions() {
+    [...optionsBox.children].forEach(opt => opt.onclick = null);
+}
+
+/* Next */
+nextBtn.onclick = () => {
+    if (index < quizData.length - 1) {
+        index++;
+        loadQuestion();
+    }
+};
+
+/* Submit */
+submitBtn.onclick = () => {
+    endQuiz();
+};
+
+/* End Quiz */
+function endQuiz() {
+    clearInterval(countdown);
+
+    qText.innerHTML = `🎉 Quiz Completed!<br><br>Score: <b>${score}/${quizData.length}</b>`;
+    optionsBox.innerHTML = "";
+    timerBox.innerHTML = "";
+
+    nextBtn.style.display = "none";
+    submitBtn.style.display = "none";
+
+    restartBtn.style.display = "block";
+}
+
+/* Restart */
+restartBtn.onclick = () => {
+    index = 0;
+    score = 0;
+    restartBtn.style.display = "none";
+    nextBtn.style.display = "block";
+    loadQuestion();
+};
+
+/* Dark Mode */
+document.getElementById("darkToggle").onclick = () => {
+    document.body.classList.toggle("dark");
+};
+</script>
+
+</body>
+</html>
